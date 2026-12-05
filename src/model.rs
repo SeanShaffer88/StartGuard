@@ -112,16 +112,14 @@ pub enum Root {
 /// subkey. Returns `None` for folder sources.
 pub fn parse_registry_location(location: &str) -> Option<(Root, String)> {
     let (root, rest) = if let Some(r) = location.strip_prefix("HKLM\\") {
-        (Root::Hklm, r.to_string())
-    } else if let Some(r) = location.strip_prefix("HKCU\\") {
-        (Root::Hkcu, r.to_string())
+        (Root::Hklm, r)
     } else {
-        return None;
+        (Root::Hkcu, location.strip_prefix("HKCU\\")?)
     };
     if rest.is_empty() {
         return None;
     }
-    Some((root, rest))
+    Some((root, rest.to_string()))
 }
 
 /// The registry subkey StartGuard moves disabled values into, relative to
@@ -214,7 +212,10 @@ mod tests {
 
     #[test]
     fn description_sanitiser_matches_engine_rules() {
-        assert_eq!(sanitise_description("StartGuard: disabled é 中 €"), "StartGuard disabled é 中");
+        assert_eq!(
+            sanitise_description("StartGuard: disabled é 中 €"),
+            "StartGuard disabled é 中"
+        );
         assert_eq!(sanitise_description("   "), "StartGuard change");
         assert!(sanitise_description(&"x".repeat(100)).len() <= 60);
     }

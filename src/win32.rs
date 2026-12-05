@@ -5,7 +5,12 @@
 //! declared, with the exact ABI of the Windows SDK headers.
 
 #![cfg(windows)]
-#![allow(non_snake_case, non_camel_case_types, dead_code)]
+#![allow(
+    non_snake_case,
+    non_camel_case_types,
+    clippy::upper_case_acronyms,
+    dead_code
+)]
 
 use std::ffi::c_void;
 
@@ -237,11 +242,7 @@ extern "system" {
         password: *const u16,
         display_name: *const u16,
     ) -> BOOL;
-    pub fn ControlService(
-        service: HANDLE,
-        control: DWORD,
-        status: *mut u8,
-    ) -> BOOL;
+    pub fn ControlService(service: HANDLE, control: DWORD, status: *mut u8) -> BOOL;
     pub fn CloseServiceHandle(handle: HANDLE) -> BOOL;
 }
 
@@ -267,6 +268,9 @@ pub fn last_error_string() -> String {
 }
 
 /// Reads a NUL-terminated UTF-16 string from a raw pointer.
+///
+/// # Safety
+/// `ptr` must be null or point to a valid NUL-terminated UTF-16 buffer.
 pub unsafe fn string_from_wide(ptr: *const u16) -> String {
     if ptr.is_null() {
         return String::new();

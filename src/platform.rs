@@ -40,7 +40,14 @@ pub fn relaunch_elevated() -> bool {
         let exe_path = String::from_utf16_lossy(&exe[..len as usize]);
         let runas = wide("runas");
         let file = wide(&exe_path);
-        let result = ShellExecuteW(NULL, runas.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOW);
+        let result = ShellExecuteW(
+            NULL,
+            runas.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOW,
+        );
         // ShellExecuteW returns a value > 32 on success.
         (result as isize) > 32
     }
@@ -66,12 +73,19 @@ pub fn reg_open(root: Root, subkey: &str, write: bool) -> Result<HKEY, String> {
 }
 
 /// Reads a registry value as (type, raw bytes, display string).
-pub fn reg_read_value(key: HKEY, name: &str) -> Result<(DWORD, Vec<u8>, String), String> {
+pub(crate) fn reg_read_value(key: HKEY, name: &str) -> Result<(DWORD, Vec<u8>, String), String> {
     let wname = wide(name);
     unsafe {
         let mut value_type: DWORD = 0;
         let mut size: DWORD = 0;
-        let rc = RegQueryValueExW(key, wname.as_ptr(), std::ptr::null_mut(), &mut value_type, std::ptr::null_mut(), &mut size);
+        let rc = RegQueryValueExW(
+            key,
+            wname.as_ptr(),
+            std::ptr::null_mut(),
+            &mut value_type,
+            std::ptr::null_mut(),
+            &mut size,
+        );
         if rc != ERROR_SUCCESS {
             return Err(format!("RegQueryValueExW({}) failed: {}", name, rc));
         }
@@ -110,10 +124,22 @@ pub fn reg_read_value(key: HKEY, name: &str) -> Result<(DWORD, Vec<u8>, String),
     }
 }
 
-pub fn reg_write_value(key: HKEY, name: &str, value_type: DWORD, data: &[u8]) -> Result<(), String> {
+pub(crate) fn reg_write_value(
+    key: HKEY,
+    name: &str,
+    value_type: DWORD,
+    data: &[u8],
+) -> Result<(), String> {
     let wname = wide(name);
     let rc = unsafe {
-        RegSetValueExW(key, wname.as_ptr(), 0, value_type, data.as_ptr(), data.len() as DWORD)
+        RegSetValueExW(
+            key,
+            wname.as_ptr(),
+            0,
+            value_type,
+            data.as_ptr(),
+            data.len() as DWORD,
+        )
     };
     if rc != ERROR_SUCCESS {
         return Err(format!("RegSetValueExW({}) failed: {}", name, rc));
@@ -121,7 +147,7 @@ pub fn reg_write_value(key: HKEY, name: &str, value_type: DWORD, data: &[u8]) ->
     Ok(())
 }
 
-pub fn reg_delete_value(key: HKEY, name: &str) -> Result<(), String> {
+pub(crate) fn reg_delete_value(key: HKEY, name: &str) -> Result<(), String> {
     let wname = wide(name);
     let rc = unsafe { RegDeleteValueW(key, wname.as_ptr()) };
     if rc != ERROR_SUCCESS && rc != ERROR_FILE_NOT_FOUND {
@@ -130,11 +156,11 @@ pub fn reg_delete_value(key: HKEY, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn reg_close(key: HKEY) {
+pub(crate) fn reg_close(key: HKEY) {
     unsafe { RegCloseKey(key) };
 }
 
-pub fn reg_create_subkey(key: HKEY, subkey: &str) -> Result<HKEY, String> {
+pub(crate) fn reg_create_subkey(key: HKEY, subkey: &str) -> Result<HKEY, String> {
     let wsub = wide(subkey);
     let mut out: HKEY = NULL;
     let rc = unsafe {
@@ -203,7 +229,13 @@ pub fn run_powershell(script: &str) -> Result<String, String> {
         let mut buf = [0u8; 4096];
         loop {
             let mut got: DWORD = 0;
-            let ok = ReadFile(read_end, buf.as_mut_ptr() as *mut c_void, buf.len() as DWORD, &mut got, std::ptr::null_mut());
+            let ok = ReadFile(
+                read_end,
+                buf.as_mut_ptr() as *mut c_void,
+                buf.len() as DWORD,
+                &mut got,
+                std::ptr::null_mut(),
+            );
             if ok == 0 || got == 0 {
                 break;
             }
@@ -232,41 +264,51 @@ pub fn scm_open() -> Result<HANDLE, String> {
     Ok(h)
 }
 
-pub fn service_open(mgr: HANDLE, name: &str) -> Result<HANDLE, String> {
+pub(crate) fn service_open(mgr: HANDLE, name: &str) -> Result<HANDLE, String> {
     let w = wide(name);
     let h = unsafe { OpenServiceW(mgr, w.as_ptr(), SERVICE_ALL_ACCESS) };
     if h.is_null() {
-        return Err(format!("OpenServiceW({}) failed: {}", name, last_error_string()));
+        return Err(format!(
+            "OpenServiceW({}) failed: {}",
+            name,
+            last_error_string()
+        ));
     }
     Ok(h)
 }
 
 /// Current start type of a service (offset 4 in QUERY_SERVICE_CONFIGW).
-pub fn service_start_type(svc: HANDLE) -> Result<DWORD, String> {
+pub(crate) fn service_start_type(svc: HANDLE) -> Result<DWORD, String> {
     unsafe {
         let mut buf = vec![0u8; 8192];
         let mut needed: DWORD = 0;
         let ok = QueryServiceConfigW(svc, buf.as_mut_ptr(), buf.len() as DWORD, &mut needed);
         if ok == 0 {
-            return Err(format!("QueryServiceConfigW failed: {}", last_error_string()));
+            return Err(format!(
+                "QueryServiceConfigW failed: {}",
+                last_error_string()
+            ));
         }
         Ok(u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]))
     }
 }
 
 /// Current state of a service (offset 4 in SERVICE_STATUS).
-pub fn service_state(svc: HANDLE) -> Result<DWORD, String> {
+pub(crate) fn service_state(svc: HANDLE) -> Result<DWORD, String> {
     unsafe {
         let mut buf = [0u8; 64];
         let ok = QueryServiceStatus(svc, buf.as_mut_ptr());
         if ok == 0 {
-            return Err(format!("QueryServiceStatus failed: {}", last_error_string()));
+            return Err(format!(
+                "QueryServiceStatus failed: {}",
+                last_error_string()
+            ));
         }
         Ok(u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]))
     }
 }
 
-pub fn service_set_start_type(svc: HANDLE, start_type: DWORD) -> Result<(), String> {
+pub(crate) fn service_set_start_type(svc: HANDLE, start_type: DWORD) -> Result<(), String> {
     let ok = unsafe {
         ChangeServiceConfigW(
             svc,
@@ -283,12 +325,15 @@ pub fn service_set_start_type(svc: HANDLE, start_type: DWORD) -> Result<(), Stri
         )
     };
     if ok == 0 {
-        return Err(format!("ChangeServiceConfigW failed: {}", last_error_string()));
+        return Err(format!(
+            "ChangeServiceConfigW failed: {}",
+            last_error_string()
+        ));
     }
     Ok(())
 }
 
-pub fn service_stop(svc: HANDLE) -> Result<(), String> {
+pub(crate) fn service_stop(svc: HANDLE) -> Result<(), String> {
     unsafe {
         let mut status = [0u8; 64];
         let ok = ControlService(svc, SERVICE_CONTROL_STOP, status.as_mut_ptr());

@@ -2,7 +2,7 @@
 //! combo, item list, Disable / Undo buttons, status line. No frameworks.
 
 #![cfg(windows)]
-#![allow(non_snake_case)] // Win32 struct fields keep their SDK names
+#![allow(non_snake_case, clippy::upper_case_acronyms)] // Win32 names keep their SDK spelling
 
 use crate::actions::{self, Item};
 use crate::engine::Engine;
@@ -167,7 +167,14 @@ struct State {
 
 fn set_status(state: &State, text: &str) {
     let w = wide(text);
-    unsafe { SendMessageW(state.hwnd_status, 0x0001 /*WM_SETTEXT*/, 0, w.as_ptr() as LPARAM) };
+    unsafe {
+        SendMessageW(
+            state.hwnd_status,
+            0x0001, /*WM_SETTEXT*/
+            0,
+            w.as_ptr() as LPARAM,
+        )
+    };
 }
 
 fn current_timestamp() -> String {
@@ -182,7 +189,14 @@ fn current_timestamp() -> String {
         let days = secs / 86400;
         let rem = secs % 86400;
         let (y, m, d) = civil_from_days(days as i64);
-        format!("{:04}-{:02}-{:02} {:02}:{:02}", y, m, d, rem / 3600, (rem % 3600) / 60)
+        format!(
+            "{:04}-{:02}-{:02} {:02}:{:02}",
+            y,
+            m,
+            d,
+            rem / 3600,
+            (rem % 3600) / 60
+        )
     }
     #[cfg(not(windows))]
     {
@@ -237,16 +251,8 @@ fn populate_list(state: &State) {
                     format!("{}  [{}]", e.command, e.location),
                     e.source.clone(),
                 ),
-                Item::Service(s) => (
-                    s.name.clone(),
-                    s.display_name.clone(),
-                    s.state.clone(),
-                ),
-                Item::Task(t) => (
-                    t.name.clone(),
-                    t.path.clone(),
-                    t.state.clone(),
-                ),
+                Item::Service(s) => (s.name.clone(), s.display_name.clone(), s.state.clone()),
+                Item::Task(t) => (t.name.clone(), t.path.clone(), t.state.clone()),
             };
             let mut text = wide(&name);
             let mut lv = LVITEMW {
@@ -266,7 +272,12 @@ fn populate_list(state: &State) {
                 piColFmt: std::ptr::null_mut(),
                 iGroup: 0,
             };
-            SendMessageW(state.hwnd_list, LVM_INSERTITEMW, 0, &mut lv as *mut _ as LPARAM);
+            SendMessageW(
+                state.hwnd_list,
+                LVM_INSERTITEMW,
+                0,
+                &mut lv as *mut _ as LPARAM,
+            );
             for (col, val) in [(1usize, detail), (2, status)] {
                 let mut w = wide(&val);
                 let mut lv = LVITEMW {
@@ -286,7 +297,12 @@ fn populate_list(state: &State) {
                     piColFmt: std::ptr::null_mut(),
                     iGroup: 0,
                 };
-                SendMessageW(state.hwnd_list, LVM_SETITEMTEXTW, i, &mut lv as *mut _ as LPARAM);
+                SendMessageW(
+                    state.hwnd_list,
+                    LVM_SETITEMTEXTW,
+                    i,
+                    &mut lv as *mut _ as LPARAM,
+                );
             }
         }
     }
@@ -330,19 +346,40 @@ fn on_disable(state: &mut State) {
     );
     let qw = wide(&question);
     let cap = wide("StartGuard — confirm disable");
-    let answer = unsafe { MessageBoxW(NULL, qw.as_ptr(), cap.as_ptr(), MB_OKCANCEL | MB_ICONWARNING) };
+    let answer = unsafe {
+        MessageBoxW(
+            NULL,
+            qw.as_ptr(),
+            cap.as_ptr(),
+            MB_OKCANCEL | MB_ICONWARNING,
+        )
+    };
     if answer != IDOK {
         return;
     }
-    match actions::apply_batch(&state.engine, &mut state.journal, &sel, true, &current_timestamp()) {
+    match actions::apply_batch(
+        &state.engine,
+        &mut state.journal,
+        &sel,
+        true,
+        &current_timestamp(),
+    ) {
         Ok((batch, errors)) => {
             if let Err(e) = state.journal.save(&state.journal_path) {
                 set_status(state, &format!("WARNING: journal save failed: {}", e));
             }
             let msg = if errors.is_empty() {
-                format!("Disabled {} item(s). Restore point: {}. Undo available.", batch.ops.len(), batch.restore_point.as_deref().unwrap_or("-"))
+                format!(
+                    "Disabled {} item(s). Restore point: {}. Undo available.",
+                    batch.ops.len(),
+                    batch.restore_point.as_deref().unwrap_or("-")
+                )
             } else {
-                format!("Disabled with {} error(s): {}", errors.len(), errors.join("; "))
+                format!(
+                    "Disabled with {} error(s): {}",
+                    errors.len(),
+                    errors.join("; ")
+                )
             };
             set_status(state, &msg);
         }
@@ -364,7 +401,14 @@ fn on_undo(state: &mut State) {
             if let Err(e) = state.journal.save(&state.journal_path) {
                 set_status(state, &format!("WARNING: journal save failed: {}", e));
             } else if errors.is_empty() {
-                set_status(state, &format!("Undid: {} ({} item(s)).", batch.description, batch.ops.len()));
+                set_status(
+                    state,
+                    &format!(
+                        "Undid: {} ({} item(s)).",
+                        batch.description,
+                        batch.ops.len()
+                    ),
+                );
             } else {
                 set_status(state, &format!("Undo partial: {}", errors.join("; ")));
             }
@@ -387,7 +431,12 @@ fn current_category(state: &State) -> usize {
     }
 }
 
-unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn wnd_proc(
+    hwnd: HWND,
+    msg: UINT,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
     match msg {
         WM_DESTROY => {
             PostQuitMessage(0);
@@ -397,12 +446,41 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
             let state = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut State;
             if !state.is_null() {
                 let s = &*state;
-                let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                let mut rc = RECT {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
                 GetClientRect(hwnd, &mut rc);
                 let h = rc.bottom - rc.top;
-                SetWindowPos(s.hwnd_combo, NULL, 10, 10, 200, 24, SWP_NOZORDER | SWP_NOACTIVATE);
-                SetWindowPos(s.hwnd_list, NULL, 10, 44, rc.right - 20, h - 44 - 70, SWP_NOZORDER | SWP_NOACTIVATE);
-                SetWindowPos(s.hwnd_status, NULL, 10, h - 26, rc.right - 20, 20, SWP_NOZORDER | SWP_NOACTIVATE);
+                SetWindowPos(
+                    s.hwnd_combo,
+                    NULL,
+                    10,
+                    10,
+                    200,
+                    24,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                SetWindowPos(
+                    s.hwnd_list,
+                    NULL,
+                    10,
+                    44,
+                    rc.right - 20,
+                    h - 44 - 70,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                SetWindowPos(
+                    s.hwnd_status,
+                    NULL,
+                    10,
+                    h - 26,
+                    rc.right - 20,
+                    20,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
             }
             0
         }
@@ -411,7 +489,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
             if state.is_null() {
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
-            let id = (wparam & 0xFFFF) as usize;
+            let id = wparam & 0xFFFF;
             let code = (wparam >> 16) as UINT;
             match id {
                 ID_CMD_REFRESH => {
@@ -420,7 +498,14 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
                     match load_items(s, cat) {
                         Ok(()) => {
                             populate_list(s);
-                            set_status(s, &format!("Loaded {} item(s). Engine {}.", s.items.len(), s.engine.version()));
+                            set_status(
+                                s,
+                                &format!(
+                                    "Loaded {} item(s). Engine {}.",
+                                    s.items.len(),
+                                    s.engine.version()
+                                ),
+                            );
                         }
                         Err(e) => set_status(s, &format!("Load failed: {}", e)),
                     }
@@ -446,7 +531,8 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: UINT, wparam: WPARAM, lparam
 
 #[link(name = "user32")]
 extern "system" {
-    fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: UINT) -> BOOL;
+    fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: UINT)
+        -> BOOL;
 }
 
 const SWP_NOZORDER: UINT = 0x0004;
@@ -458,7 +544,12 @@ pub fn run() -> i32 {
         if !platform::is_elevated() {
             let note = wide("StartGuard needs administrator rights to change startup items, services, and tasks. Relaunching elevated...");
             let cap = wide("StartGuard");
-            MessageBoxW(NULL, note.as_ptr(), cap.as_ptr(), MB_OK | MB_ICONINFORMATION);
+            MessageBoxW(
+                NULL,
+                note.as_ptr(),
+                cap.as_ptr(),
+                MB_OK | MB_ICONINFORMATION,
+            );
             if platform::relaunch_elevated() {
                 return 0;
             }
@@ -530,14 +621,43 @@ pub fn run() -> i32 {
         let list_class = wide("SysListView32");
         let btn_class = wide("Button");
         let static_class = wide("Static");
-        let combo = CreateWindowExW(0, combo_class.as_ptr(), std::ptr::null(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST, 10, 10, 200, 200, hwnd, ID_COMBO as *mut c_void, NULL, std::ptr::null_mut());
+        let combo = CreateWindowExW(
+            0,
+            combo_class.as_ptr(),
+            std::ptr::null(),
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
+            10,
+            10,
+            200,
+            200,
+            hwnd,
+            ID_COMBO as *mut c_void,
+            NULL,
+            std::ptr::null_mut(),
+        );
         for label in ["Startup apps", "Services", "Scheduled tasks"] {
             let w = wide(label);
             SendMessageW(combo, 0x0143 /*CB_ADDSTRING*/, 0, w.as_ptr() as LPARAM);
         }
         SendMessageW(combo, 0x0146 /*CB_SETCURSEL*/, 0, 0);
-        let list = CreateWindowExW(0, list_class.as_ptr(), std::ptr::null(), WS_CHILD | WS_VISIBLE | WS_BORDER | LVS_REPORT, 10, 44, 940, 440, hwnd, ID_LIST as *mut c_void, NULL, std::ptr::null_mut());
-        for (i, (label, width)) in [("Name", 260i32), ("Details", 460), ("State / source", 160)].iter().enumerate() {
+        let list = CreateWindowExW(
+            0,
+            list_class.as_ptr(),
+            std::ptr::null(),
+            WS_CHILD | WS_VISIBLE | WS_BORDER | LVS_REPORT,
+            10,
+            44,
+            940,
+            440,
+            hwnd,
+            ID_LIST as *mut c_void,
+            NULL,
+            std::ptr::null_mut(),
+        );
+        for (i, (label, width)) in [("Name", 260i32), ("Details", 460), ("State / source", 160)]
+            .iter()
+            .enumerate()
+        {
             let mut w = wide(label);
             let col = LVCOLUMNW {
                 mask: LVCF_TEXT | LVCF_WIDTH,
@@ -556,12 +676,38 @@ pub fn run() -> i32 {
         }
         let mk_btn = |id: usize, x: i32, label: &str| {
             let w = wide(label);
-            CreateWindowExW(0, btn_class.as_ptr(), w.as_ptr(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, x, 500, 150, 28, hwnd, id as *mut c_void, NULL, std::ptr::null_mut())
+            CreateWindowExW(
+                0,
+                btn_class.as_ptr(),
+                w.as_ptr(),
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                x,
+                500,
+                150,
+                28,
+                hwnd,
+                id as *mut c_void,
+                NULL,
+                std::ptr::null_mut(),
+            )
         };
         mk_btn(ID_CMD_REFRESH, 10, "Refresh");
         mk_btn(ID_CMD_DISABLE, 170, "Disable selected");
         mk_btn(ID_CMD_UNDO, 330, "Undo last change");
-        let status = CreateWindowExW(0, static_class.as_ptr(), wide("Ready.").as_ptr(), WS_CHILD | WS_VISIBLE | ES_LEFT, 10, 540, 940, 20, hwnd, ID_STATUS as *mut c_void, NULL, std::ptr::null_mut());
+        let status = CreateWindowExW(
+            0,
+            static_class.as_ptr(),
+            wide("Ready.").as_ptr(),
+            WS_CHILD | WS_VISIBLE | ES_LEFT,
+            10,
+            540,
+            940,
+            20,
+            hwnd,
+            ID_STATUS as *mut c_void,
+            NULL,
+            std::ptr::null_mut(),
+        );
 
         // Patch the state with control handles.
         let s = &mut *(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut State);
@@ -571,14 +717,32 @@ pub fn run() -> i32 {
 
         if load_items(s, 0).is_ok() {
             populate_list(s);
-            set_status(s, &format!("Loaded {} startup item(s). Engine {}.", s.items.len(), s.engine.version()));
+            set_status(
+                s,
+                &format!(
+                    "Loaded {} startup item(s). Engine {}.",
+                    s.items.len(),
+                    s.engine.version()
+                ),
+            );
         } else {
-            set_status(s, "Could not load startup items — is winrecovery.dll next to the exe?");
+            set_status(
+                s,
+                "Could not load startup items — is winrecovery.dll next to the exe?",
+            );
         }
 
         ShowWindow(hwnd, SW_SHOWDEFAULT);
         UpdateWindow(hwnd);
-        let mut m = MSG { hwnd: NULL, message: 0, wParam: 0, lParam: 0, time: 0, pt_x: 0, pt_y: 0 };
+        let mut m = MSG {
+            hwnd: NULL,
+            message: 0,
+            wParam: 0,
+            lParam: 0,
+            time: 0,
+            pt_x: 0,
+            pt_y: 0,
+        };
         while GetMessageW(&mut m, NULL, 0, 0) > 0 {
             TranslateMessage(&m);
             DispatchMessageW(&m);

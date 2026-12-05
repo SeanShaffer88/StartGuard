@@ -43,7 +43,12 @@ pub fn batch_description(disable: bool, count: usize) -> String {
 
 /// Builds the batch (journal entry) for a set of items WITHOUT applying
 /// anything. The ops carry all undo data the mutations will fill in.
-pub fn plan_batch(items: &[Item], disable: bool, restore_point: Option<String>, timestamp: &str) -> Batch {
+pub fn plan_batch(
+    items: &[Item],
+    disable: bool,
+    restore_point: Option<String>,
+    timestamp: &str,
+) -> Batch {
     Batch {
         id: 0, // assigned by Journal::push
         timestamp: timestamp.to_string(),
@@ -109,9 +114,7 @@ pub fn apply_batch(
 #[cfg(windows)]
 fn apply_one(item: &Item, disable: bool, op: &mut JournalOp) -> Result<(), String> {
     match item {
-        Item::Startup(e) if e.source == "registry" => {
-            startup_registry_set(e, disable, op)
-        }
+        Item::Startup(e) if e.source == "registry" => startup_registry_set(e, disable, op),
         Item::Startup(e) => startup_folder_set(e, disable, op),
         Item::Service(s) => service_set(&s.name, disable, op),
         Item::Task(t) => task_set(t, disable, op),
@@ -119,14 +122,22 @@ fn apply_one(item: &Item, disable: bool, op: &mut JournalOp) -> Result<(), Strin
 }
 
 #[cfg(windows)]
-fn startup_registry_set(entry: &StartupEntry, disable: bool, op: &mut JournalOp) -> Result<(), String> {
+fn startup_registry_set(
+    entry: &StartupEntry,
+    disable: bool,
+    op: &mut JournalOp,
+) -> Result<(), String> {
     let (root, subkey) =
         parse_registry_location(&entry.location).ok_or("not a registry location")?;
     let key = platform::reg_open(root, &subkey, true)?;
     let result = (|| {
         let backup = platform::reg_create_subkey(key, DISABLED_SUBKEY)?;
         // Disable: value moves main -> backup. Enable: backup -> main.
-        let (src, dst) = if disable { (key, backup) } else { (backup, key) };
+        let (src, dst) = if disable {
+            (key, backup)
+        } else {
+            (backup, key)
+        };
         let (value_type, data, _text) = platform::reg_read_value(src, &entry.name)?;
         platform::reg_write_value(dst, &entry.name, value_type, &data)?;
         platform::reg_delete_value(src, &entry.name)?;
@@ -144,7 +155,11 @@ fn startup_registry_set(entry: &StartupEntry, disable: bool, op: &mut JournalOp)
 }
 
 #[cfg(windows)]
-fn startup_folder_set(entry: &StartupEntry, disable: bool, op: &mut JournalOp) -> Result<(), String> {
+fn startup_folder_set(
+    entry: &StartupEntry,
+    disable: bool,
+    op: &mut JournalOp,
+) -> Result<(), String> {
     let file = std::path::Path::new(&entry.command);
     let name = file
         .file_name()
@@ -163,9 +178,18 @@ fn startup_folder_set(entry: &StartupEntry, disable: bool, op: &mut JournalOp) -
     }
     let from_w = win32::wide(&from.to_string_lossy());
     let to_w = win32::wide(&to.to_string_lossy());
-    let ok = unsafe { win32::MoveFileExW(from_w.as_ptr(), to_w.as_ptr(), win32::MOVEFILE_REPLACE_EXISTING) };
+    let ok = unsafe {
+        win32::MoveFileExW(
+            from_w.as_ptr(),
+            to_w.as_ptr(),
+            win32::MOVEFILE_REPLACE_EXISTING,
+        )
+    };
     if ok == 0 {
-        return Err(format!("MoveFileExW failed: {}", win32::last_error_string()));
+        return Err(format!(
+            "MoveFileExW failed: {}",
+            win32::last_error_string()
+        ));
     }
     op.fields = vec![
         ("folder".into(), entry.location.clone()),
@@ -193,7 +217,15 @@ fn service_set(name: &str, disable: bool, op: &mut JournalOp) -> Result<(), Stri
             op.fields = vec![
                 ("name".into(), name.to_string()),
                 ("start_type".into(), start_type.to_string()),
-                ("was_running".into(), if state == win32::SERVICE_RUNNING { "1" } else { "0" }.to_string()),
+                (
+                    "was_running".into(),
+                    if state == win32::SERVICE_RUNNING {
+                        "1"
+                    } else {
+                        "0"
+                    }
+                    .to_string(),
+                ),
             ];
             Ok(())
         })();
@@ -219,10 +251,7 @@ fn task_set(task: &TaskItem, disable: bool, op: &mut JournalOp) -> Result<(), St
 /// data recorded when it was applied. Returns per-item errors, if any.
 #[cfg(windows)]
 pub fn undo_last(journal: &mut Journal) -> Result<(Batch, Vec<String>), String> {
-    let batch = journal
-        .last()
-        .cloned()
-        .ok_or("nothing to undo")?;
+    let batch = journal.last().cloned().ok_or("nothing to undo")?;
     let mut errors = Vec::new();
     // Reverse order: undo is the mirror of apply.
     for op in batch.ops.iter().rev() {
@@ -264,13 +293,24 @@ fn undo_startup_registry(op: &JournalOp) -> Result<(), String> {
 fn undo_startup_folder(op: &JournalOp) -> Result<(), String> {
     let folder = op.field("folder").ok_or("missing folder")?;
     let file = op.field("file").ok_or("missing file")?;
-    let from = std::path::Path::new(folder).join(DISABLED_FOLDER).join(file);
+    let from = std::path::Path::new(folder)
+        .join(DISABLED_FOLDER)
+        .join(file);
     let to = std::path::Path::new(folder).join(file);
     let from_w = win32::wide(&from.to_string_lossy());
     let to_w = win32::wide(&to.to_string_lossy());
-    let ok = unsafe { win32::MoveFileExW(from_w.as_ptr(), to_w.as_ptr(), win32::MOVEFILE_REPLACE_EXISTING) };
+    let ok = unsafe {
+        win32::MoveFileExW(
+            from_w.as_ptr(),
+            to_w.as_ptr(),
+            win32::MOVEFILE_REPLACE_EXISTING,
+        )
+    };
     if ok == 0 {
-        return Err(format!("MoveFileExW failed: {}", win32::last_error_string()));
+        return Err(format!(
+            "MoveFileExW failed: {}",
+            win32::last_error_string()
+        ));
     }
     Ok(())
 }

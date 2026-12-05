@@ -108,14 +108,8 @@ impl Batch {
     fn to_value(&self) -> Value {
         Value::Obj(vec![
             ("id".into(), Value::Num(self.id as f64)),
-            (
-                "timestamp".into(),
-                Value::Str(self.timestamp.clone()),
-            ),
-            (
-                "description".into(),
-                Value::Str(self.description.clone()),
-            ),
+            ("timestamp".into(), Value::Str(self.timestamp.clone())),
+            ("description".into(), Value::Str(self.description.clone())),
             (
                 "restore_point".into(),
                 match &self.restore_point {
@@ -140,10 +134,7 @@ impl Batch {
         Some(Batch {
             id: v.get("id").and_then(Value::as_num)? as u64,
             timestamp: v.get("timestamp").and_then(Value::as_str)?.to_string(),
-            description: v
-                .get("description")
-                .and_then(Value::as_str)?
-                .to_string(),
+            description: v.get("description").and_then(Value::as_str)?.to_string(),
             restore_point: v
                 .get("restore_point")
                 .and_then(Value::as_str)
@@ -198,10 +189,7 @@ impl Journal {
 
     pub fn from_json(text: &str) -> Result<Journal, String> {
         let v = json::parse(text)?;
-        let next_id = v
-            .get("next_id")
-            .and_then(Value::as_num)
-            .unwrap_or(1.0) as u64;
+        let next_id = v.get("next_id").and_then(Value::as_num).unwrap_or(1.0) as u64;
         let mut batches = Vec::new();
         if let Some(Value::Arr(items)) = v.get("batches") {
             for item in items {

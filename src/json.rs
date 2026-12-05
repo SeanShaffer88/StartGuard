@@ -85,10 +85,7 @@ impl<'a> Parser<'a> {
             self.pos += 1;
             Ok(())
         } else {
-            Err(format!(
-                "expected '{}' at byte {}",
-                b as char, self.pos
-            ))
+            Err(format!("expected '{}' at byte {}", b as char, self.pos))
         }
     }
 
@@ -188,7 +185,8 @@ impl<'a> Parser<'a> {
         if self.pos + 4 > self.bytes.len() {
             return Err("truncated \\u escape".into());
         }
-        let s = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4]).map_err(|e| e.to_string())?;
+        let s =
+            std::str::from_utf8(&self.bytes[self.pos..self.pos + 4]).map_err(|e| e.to_string())?;
         self.pos += 4;
         u32::from_str_radix(s, 16).map_err(|_| format!("invalid \\u escape '{}'", s))
     }
@@ -298,7 +296,10 @@ mod tests {
         let v = parse(r#"[{"name":"OneDrive","command":"cmd /c x","location":"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run","source":"registry"},{"name":"app.lnk","command":"C:\\a\\b.lnk","location":"C:\\Startup","source":"folder"}]"#).unwrap();
         let arr = v.as_arr().unwrap();
         assert_eq!(arr.len(), 2);
-        assert_eq!(arr[0].get("source").and_then(Value::as_str), Some("registry"));
+        assert_eq!(
+            arr[0].get("source").and_then(Value::as_str),
+            Some("registry")
+        );
         assert_eq!(arr[1].get("name").and_then(Value::as_str), Some("app.lnk"));
     }
 
