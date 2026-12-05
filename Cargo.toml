@@ -1,0 +1,32 @@
+[package]
+name = "startguard"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+authors = ["Sean Shaffer"]
+description = "StartGuard — a GUI over WinRecovery.dll: startup apps, services, and scheduled tasks with safe disable, restore-point-before-change, and undo."
+license = "MIT"
+repository = "https://github.com/SeanShaffer88/StartGuard"
+keywords = ["windows", "startup", "services", "scheduled-tasks", "gui"]
+categories = ["os::windows-apis"]
+
+[lib]
+name = "startguard"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "startguard"
+path = "src/main.rs"
+
+# Zero dependencies by design, same rule as the WinRecovery.dll collection:
+# Win32 bindings are hand-declared in src/win32.rs, and the WinRecovery
+# engine is loaded at runtime with LoadLibrary, so StartGuard adds nothing
+# to a consumer's dependency tree.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
