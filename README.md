@@ -2,12 +2,21 @@
 
 Prototype Windows tool for reviewing startup apps, services, and scheduled tasks.
 
+**On this page:** [Start here](#start-here) · [Guide](#help-and-reference)
+
+## Start here
+
 Source only. No published app download. Changes to startup items and recovery have not been verified on a real Windows machine.
 
 A GUI for the the WinRecovery.dll engine (no public project link available) engine:
 **startup apps, services, and scheduled tasks — with safe disable, a restore point
 before every change, and undo.** The engine is done; this is the app nobody else
 makes trustworthy.
+
+## Help and reference
+
+<details>
+<summary>Usage and troubleshooting</summary>
 
 ## What it does
 
@@ -34,6 +43,25 @@ makes trustworthy.
 | Startup-folder shortcut | File moved into a `StartGuard-disabled` subfolder (Windows does not launch subfolder items) | File moved back |
 | Service | Stopped if running, start type set to Disabled via SCM | Start type restored; restarted if it was running |
 | Scheduled task | `Disable-ScheduledTask` | `Enable-ScheduledTask` |
+
+## Layout
+
+- `src/json.rs` — dependency-free JSON parser/serializer (pure)
+- `src/model.rs` — item models, engine-output parsers, safety constants (pure)
+- `src/journal.rs` — undo journal, load/save (pure)
+- `src/actions.rs` — batch planning (pure) + mutations/undo (Windows)
+- `src/engine.rs` — runtime `LoadLibrary` binding to winrecovery.dll
+- `src/platform.rs` — elevation, registry, SCM, PowerShell runner (Windows)
+- `src/ui.rs` — the Win32 window (Windows)
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
 
 ## Build
 
@@ -62,16 +90,4 @@ Labels follow the project standard: **Verified** (ran and passed),
   window, list loading, disable/undo against live startup items, services, and
   tasks. No on-machine run has been recorded yet; v0.1.0 is a foundation build.
 
-## Layout
-
-- `src/json.rs` — dependency-free JSON parser/serializer (pure)
-- `src/model.rs` — item models, engine-output parsers, safety constants (pure)
-- `src/journal.rs` — undo journal, load/save (pure)
-- `src/actions.rs` — batch planning (pure) + mutations/undo (Windows)
-- `src/engine.rs` — runtime `LoadLibrary` binding to winrecovery.dll
-- `src/platform.rs` — elevation, registry, SCM, PowerShell runner (Windows)
-- `src/ui.rs` — the Win32 window (Windows)
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+</details>
