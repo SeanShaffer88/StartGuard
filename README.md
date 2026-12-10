@@ -1,6 +1,10 @@
 # StartGuard
 
-A GUI for the [WinRecovery.dll](https://github.com/SeanShaffer88/WinRecovery) engine:
+Prototype Windows tool for reviewing startup apps, services, and scheduled tasks.
+
+Source only. No published app download. Changes to startup items and recovery have not been verified on a real Windows machine.
+
+A GUI for the the WinRecovery.dll engine (no public project link available) engine:
 **startup apps, services, and scheduled tasks — with safe disable, a restore point
 before every change, and undo.** The engine is done; this is the app nobody else
 makes trustworthy.
